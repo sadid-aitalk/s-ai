@@ -3,6 +3,7 @@ import re
 import io
 import asyncio
 import hashlib
+from typing import Optional
 import streamlit as st
 from google import genai
 from google.genai import types
@@ -14,6 +15,7 @@ st.set_page_config(
     page_title="S AI | Created by Sadbin Sadid",
     page_icon="✨",
     layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
 # ==========================================
@@ -26,68 +28,60 @@ TEXTS = {
     "en": {
         "switch_btn": "🌐 বাংলা",
         "sidebar_lang_btn": "🌐 Switch to বাংলা",
-        "creator_label": "**Creator:** Sadbin Sadid",
-        "header_sub": "Created by <strong>Sadbin Sadid</strong> • Voice & Live Web Search AI",
-        "voice_settings": "🔊 Voice Settings",
-        "voice_toggle": "Enable AI Voice Replies",
-        "voice_gender_label": "Choose AI Voice:",
-        "male": "Male Voice",
-        "female": "Female Voice",
-        "autoplay_toggle": "Auto-play AI Voice",
-        "features_md": """
-**Features:**
-* 🎤 Ask via Voice or Text
-* 🔊 Natural AI Voice Replies
-* 🌐 Live Google & Wikipedia Search
-* 🧠 Custom Trained Knowledge
-""",
-        "new_chat": "🗑️ Start New Chat",
+        "new_chat": "＋ New Chat",
+        "creator_title": "Developed by **Sadbin Sadid**",
+        "voice_expander": "🔊 Voice Settings",
+        "voice_toggle": "AI Voice Replies",
+        "voice_gender_label": "Voice Style",
+        "male": "Male",
+        "female": "Female",
+        "autoplay_toggle": "Auto-play Voice",
+        "about_expander": "✨ About S AI",
+        "about_text": "Live Google & Wikipedia search, custom trained memory, and natural voice support.",
         "api_error": "API Key not found! Please add `GEMINI_API_KEY` in Streamlit Secrets.",
-        "welcome_html": (
-            'Hello! I am <span class="sai-inline-s">S</span><strong>AI</strong>, '
-            'created by <strong>Sadbin Sadid</strong>. '
-            'Type a question below or tap the mic to speak—I can search the live web and answer in voice!'
-        ),
-        "mic_label": "🎤 Speak to ask (English or Bangla)",
-        "chat_placeholder": "Ask anything...",
-        "voice_sent": "🎤 Voice message sent",
-        "thinking": "S AI is listening, thinking & searching...",
-        "sources_title": "🌐 Web Sources",
+        "hero_sub": "How can I help you today?",
+        "hero_credit": "Created by Sadbin Sadid • Voice & Live Web Search",
+        "chips": [
+            "Who created S AI?",
+            "Tell me about Saifan Sabit",
+            "Latest tech news today",
+        ],
+        "mic_label": "🎤 Speak to S AI (English / Bangla)",
+        "chat_placeholder": "Ask S AI anything...",
+        "voice_sent": "🎤 Voice message",
+        "thinking": "Thinking & searching...",
+        "sources_title": "🌐 Sources",
         "fallback_error": "Sorry, I couldn't generate a response right now. Please try again.",
-        "err_prefix": "Something went wrong",
+        "err_prefix": "Error",
     },
     "bn": {
         "switch_btn": "🌐 English",
         "sidebar_lang_btn": "🌐 Switch to English",
-        "creator_label": "**ক্রিয়েটর:** সাদবিন সাদিদ (Sadbin Sadid)",
-        "header_sub": "নির্মাতা: <strong>সাদবিন সাদিদ</strong> • ভয়েস ও লাইভ ওয়েব সার্চ AI",
-        "voice_settings": "🔊 ভয়েস সেটিংস",
+        "new_chat": "＋ নতুন চ্যাট",
+        "creator_title": "নির্মাতা: **সাদবিন সাদিদ**",
+        "voice_expander": "🔊 ভয়েস সেটিংস",
         "voice_toggle": "AI ভয়েসে উত্তর শোনাও",
-        "voice_gender_label": "AI কণ্ঠস্বর বেছে নাও:",
+        "voice_gender_label": "কণ্ঠস্বর",
         "male": "পুরুষ কণ্ঠ",
         "female": "নারী কণ্ঠ",
-        "autoplay_toggle": "উত্তর এলে অটো প্লে হবে",
-        "features_md": """
-**সুবিধাসমূহ:**
-* 🎤 কথা বলে ও লিখে প্রশ্ন করা
-* 🔊 ন্যাচারাল AI ভয়েসে উত্তর শোনা
-* 🌐 গুগল ও উইকিপিডিয়া লাইভ সার্চ
-* 🧠 ক্রিয়েটরের শেখানো কাস্টম তথ্য
-""",
-        "new_chat": "🗑️ নতুন চ্যাট শুরু করো",
+        "autoplay_toggle": "অটো প্লে ভয়েস",
+        "about_expander": "✨ S AI সম্পর্কে",
+        "about_text": "লাইভ গুগল ও উইকিপিডিয়া সার্চ, কাস্টম মেমোরি এবং ন্যাচারাল ভয়েস সাপোর্ট।",
         "api_error": "API Key পাওয়া যায়নি! Streamlit Secrets-এ `GEMINI_API_KEY` সেট করো।",
-        "welcome_html": (
-            'আসসালামু আলাইকুম! আমি <span class="sai-inline-s">S</span><strong>AI</strong>, '
-            'আমাকে তৈরি করেছেন <strong>সাদবিন সাদিদ</strong>। '
-            'তুমি নিচে লিখে অথবা মাইক বাটনে চাপ দিয়ে কথা বলে যেকোনো প্রশ্ন করতে পারো!'
-        ),
-        "mic_label": "🎤 কথা বলে প্রশ্ন করো (বাংলা বা ইংরেজিতে)",
-        "chat_placeholder": "যেকোনো কিছু জিজ্ঞাসা করো...",
-        "voice_sent": "🎤 ভয়েস মেসেজ পাঠানো হয়েছে",
-        "thinking": "S AI শুনছে, ভাবছে ও তথ্য খুঁজছে...",
-        "sources_title": "🌐 তথ্যসূত্র (Web Sources)",
+        "hero_sub": "আজ তোমাকে কীভাবে সাহায্য করতে পারি?",
+        "hero_credit": "নির্মাতা: সাদবিন সাদিদ • ভয়েস ও লাইভ ওয়েব সার্চ",
+        "chips": [
+            "S AI-কে কে বানিয়েছে?",
+            "সাইফান সাবিত সম্পর্কে বলো",
+            "আজকের গুরুত্বপূর্ণ খবর কী?",
+        ],
+        "mic_label": "🎤 S AI-এর সাথে কথা বলো (বাংলা / English)",
+        "chat_placeholder": "S AI-কে যেকোনো কিছু জিজ্ঞাসা করো...",
+        "voice_sent": "🎤 ভয়েস মেসেজ",
+        "thinking": "ভাবছে ও তথ্য খুঁজছে...",
+        "sources_title": "🌐 তথ্যসূত্র",
         "fallback_error": "দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যায়নি। আবার চেষ্টা করো।",
-        "err_prefix": "একটি সমস্যা হয়েছে",
+        "err_prefix": "সমস্যা হয়েছে",
     },
 }
 
@@ -100,229 +94,264 @@ def toggle_language():
 
 
 # ==========================================
-# লিকুইড গ্লাস UI + হোয়াটসঅ্যাপ ডুডল ব্যাকগ্রাউন্ড CSS
+# Gemini-স্টাইল ডার্ক লিকুইড গ্লাস + ডুডল ব্যাকগ্রাউন্ড CSS
 # ==========================================
 st.markdown(
     """
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
-    /* হোয়াটসঅ্যাপের মতো ছোট ছোট আইকন প্যাটার্ন + স্মোকি ব্লু-গ্রে ব্যাকগ্রাউন্ড */
-    .stApp {
-        font-family: 'Plus Jakarta Sans', sans-serif;
-        color: #f1f5f9;
-        background-color: #2c3a47;
-        background-image:
-            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.085)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M25 25 h22 a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h-12 l-7 6 v-6 h-3 a6 6 0 0 1 -6 -6 v-12 a6 6 0 0 1 6 -6 z' transform='rotate(-10 36 37)'/%3E%3Cpath d='M125 22 L128 32 L138 35 L128 38 L125 48 L122 38 L112 35 L122 32 Z'/%3E%3Cpath d='M144 20 L145.5 24.5 L150 26 L145.5 27.5 L144 32 L142.5 27.5 L138 26 L142.5 24.5 Z'/%3E%3Crect x='174' y='34' width='24' height='18' rx='6' transform='rotate(12 186 43)'/%3E%3Ccircle cx='182' cy='43' r='1.5' fill='rgba(255,255,255,0.09)'/%3E%3Ccircle cx='190' cy='43' r='1.5' fill='rgba(255,255,255,0.09)'/%3E%3Cline x1='186' y1='27' x2='186' y2='33'/%3E%3Crect x='38' y='105' width='10' height='17' rx='5' transform='rotate(15 43 113)'/%3E%3Cpath d='M32 115 a11 11 0 0 0 22 0' transform='rotate(15 43 113)'/%3E%3Cline x1='43' y1='126' x2='43' y2='133' transform='rotate(15 43 113)'/%3E%3Ccircle cx='115' cy='115' r='13'/%3E%3Cellipse cx='115' cy='115' rx='6' ry='13'/%3E%3Cline x1='102' y1='115' x2='128' y2='115'/%3E%3Cg transform='translate(175,110) rotate(-12)'%3E%3Cline x1='0' y1='8' x2='0' y2='18'/%3E%3Cline x1='6' y1='3' x2='6' y2='23'/%3E%3Cline x1='12' y1='0' x2='12' y2='26'/%3E%3Cline x1='18' y1='5' x2='18' y2='21'/%3E%3Cline x1='24' y1='9' x2='24' y2='17'/%3E%3C/g%3E%3Ccircle cx='48' cy='182' r='14'/%3E%3Ctext x='42' y='188' font-family='Georgia, serif' font-style='italic' font-size='18' fill='rgba(255,255,255,0.08)' stroke='none'%3ES%3C/text%3E%3Ccircle cx='130' cy='182' r='9'/%3E%3Cline x1='137' y1='189' x2='144' y2='196'/%3E%3Cpath d='M188 174 L191 182 L199 184 L191 186 L188 194 L185 186 L177 184 L185 182 Z'/%3E%3C/g%3E%3C/svg%3E"),
-            radial-gradient(circle at 15% 15%, rgba(148, 163, 184, 0.35) 0%, transparent 45%),
-            radial-gradient(circle at 85% 80%, rgba(124, 58, 237, 0.22) 0%, transparent 50%),
-            linear-gradient(145deg, #4b5c6b 0%, #2d3b48 52%, #1d2733 100%);
-        background-attachment: fixed;
+    :root {
+        --bg-main: #131314;
+        --bg-surface: #1E1F20;
+        --bg-pill: #282A2C;
+        --text-main: #E3E3E3;
+        --text-muted: #9AA0A6;
+        --glass-border: rgba(255, 255, 255, 0.12);
     }
 
+    /* মূল ব্যাকগ্রাউন্ড: Gemini ডার্ক + হালকা হোয়াটসঅ্যাপ আইকন প্যাটার্ন */
+    html, body, .stApp, [data-testid="stAppViewContainer"] {
+        font-family: 'Plus Jakarta Sans', sans-serif !important;
+        color: var(--text-main) !important;
+        background-color: #131314 !important;
+        background-image:
+            url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.045)' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M25 25 h22 a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h-12 l-7 6 v-6 h-3 a6 6 0 0 1 -6 -6 v-12 a6 6 0 0 1 6 -6 z' transform='rotate(-10 36 37)'/%3E%3Cpath d='M125 22 L128 32 L138 35 L128 38 L125 48 L122 38 L112 35 L122 32 Z'/%3E%3Crect x='174' y='34' width='24' height='18' rx='6' transform='rotate(12 186 43)'/%3E%3Ccircle cx='182' cy='43' r='1.4' fill='rgba(255,255,255,0.05)'/%3E%3Ccircle cx='190' cy='43' r='1.4' fill='rgba(255,255,255,0.05)'/%3E%3Cline x1='186' y1='27' x2='186' y2='33'/%3E%3Crect x='38' y='105' width='10' height='17' rx='5' transform='rotate(15 43 113)'/%3E%3Cpath d='M32 115 a11 11 0 0 0 22 0' transform='rotate(15 43 113)'/%3E%3Ccircle cx='115' cy='115' r='13'/%3E%3Cellipse cx='115' cy='115' rx='6' ry='13'/%3E%3Cline x1='102' y1='115' x2='128' y2='115'/%3E%3Cg transform='translate(175,110) rotate(-12)'%3E%3Cline x1='0' y1='8' x2='0' y2='18'/%3E%3Cline x1='6' y1='3' x2='6' y2='23'/%3E%3Cline x1='12' y1='0' x2='12' y2='26'/%3E%3Cline x1='18' y1='5' x2='18' y2='21'/%3E%3C/g%3E%3Ccircle cx='48' cy='182' r='14'/%3E%3Ctext x='42' y='188' font-family='Georgia, serif' font-style='italic' font-size='18' fill='rgba(255,255,255,0.045)' stroke='none'%3ES%3C/text%3E%3Ccircle cx='130' cy='182' r='9'/%3E%3Cline x1='137' y1='189' x2='144' y2='196'/%3E%3Cpath d='M188 174 L191 182 L199 184 L191 186 L188 194 L185 186 L177 184 L185 182 Z'/%3E%3C/g%3E%3C/svg%3E"),
+            radial-gradient(circle at 20% 10%, rgba(66, 133, 244, 0.09) 0%, transparent 45%),
+            radial-gradient(circle at 80% 90%, rgba(155, 114, 203, 0.09) 0%, transparent 45%) !important;
+        background-attachment: fixed !important;
+    }
+
+    /* উপরের ডিফল্ট সাদা হেডার বার দূর করা */
     header[data-testid="stHeader"] {
         background: transparent !important;
     }
 
+    /* নিচের সাদা বার সম্পূর্ণ দূর করে Gemini-র মতো মসৃণ ডার্ক করা */
+    [data-testid="stBottom"],
+    [data-testid="stBottom"] > div,
     [data-testid="stBottomBlockContainer"],
-    [data-testid="stBottom"] {
-        background: transparent !important;
+    .stChatFloatingInputContainer {
+        background: linear-gradient(to top, rgba(19, 19, 20, 0.98) 70%, rgba(19, 19, 20, 0) 100%) !important;
+        border-top: none !important;
+        box-shadow: none !important;
     }
 
-    /* সাইডবার লিকুইড গ্লাস */
-    [data-testid="stSidebar"] {
-        background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)) !important;
-        backdrop-filter: blur(22px) saturate(160%) !important;
-        -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
-        border-right: 1px solid rgba(255, 255, 255, 0.28) !important;
-        box-shadow: inset -1px 0 1px rgba(255, 255, 255, 0.25), 8px 0 30px rgba(0, 0, 0, 0.25);
+    /* Gemini-স্টাইল ক্লিন ডার্ক সাইডবার */
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div {
+        background-color: #1E1F20 !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
 
-    [data-testid="stSidebar"] * {
-        color: #f8fafc !important;
+    section[data-testid="stSidebar"] * {
+        color: #E3E3E3 !important;
     }
 
-    /* লিকুইড গ্লাস হেডার ও লোগো */
-    .glass-header {
+    /* স্টাইলিশ S + সাধারণ AI লোগো (Gemini গ্র্যাডিয়েন্ট) */
+    .sai-top-bar {
         display: flex;
         align-items: center;
-        gap: 16px;
-        padding: 14px 22px;
-        margin-bottom: 16px;
-        border-radius: 999px;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
-        backdrop-filter: blur(20px) saturate(180%);
-        -webkit-backdrop-filter: blur(20px) saturate(180%);
-        border: 1.5px solid rgba(255, 255, 255, 0.42);
-        box-shadow:
-            inset 0 2px 3px rgba(255, 255, 255, 0.6),
-            inset 0 -2px 6px rgba(196, 181, 253, 0.35),
-            0 12px 32px rgba(0, 0, 0, 0.28);
+        gap: 10px;
+        padding: 4px 0 8px 0;
     }
 
-    .glass-logo-orb {
-        width: 54px;
-        height: 54px;
-        min-width: 54px;
+    .sai-orb {
+        width: 36px;
+        height: 36px;
         border-radius: 50%;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), rgba(167, 139, 250, 0.14));
-        border: 1.5px solid rgba(255, 255, 255, 0.65);
-        box-shadow:
-            inset 0 2px 5px rgba(255, 255, 255, 0.8),
-            inset 0 -3px 6px rgba(192, 132, 252, 0.45),
-            0 6px 18px rgba(0, 0, 0, 0.25);
+        background: linear-gradient(135deg, rgba(138, 180, 248, 0.2), rgba(197, 138, 249, 0.15));
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.35);
     }
 
-    .sai-title-wrap {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.1;
-    }
-
-    .sai-brand {
-        display: flex;
-        align-items: baseline;
-        gap: 4px;
-    }
-
-    /* স্টাইলিশ S */
     .sai-stylish-s {
         font-family: 'Great Vibes', 'Playfair Display', Georgia, serif;
-        font-size: 3.1rem;
+        font-size: 2.6rem;
         font-weight: 400;
-        background: linear-gradient(135deg, #ffffff 0%, #e0e7ff 45%, #c4b5fd 100%);
+        background: linear-gradient(90deg, #4285F4 0%, #9B72CB 50%, #D96570 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 2px 6px rgba(196, 181, 253, 0.55));
-        padding: 0 7px 0 2px;
+        padding: 0 5px 0 1px;
         line-height: 0.9;
+        display: inline-block;
     }
 
-    /* সাধারণ AI */
     .sai-normal-ai {
         font-family: 'Plus Jakarta Sans', sans-serif;
-        font-size: 1.85rem;
-        font-weight: 700;
-        color: #ffffff;
-        letter-spacing: 0.06em;
-        text-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #E3E3E3;
+        letter-spacing: 0.04em;
     }
 
-    .sai-sub {
-        font-size: 0.8rem;
-        color: rgba(241, 245, 249, 0.85);
-        margin-top: 2px;
+    /* Gemini-র মতো ওয়েলকাম হিরো স্ক্রিন */
+    .gemini-hero {
+        text-align: center;
+        padding: 48px 12px 26px 12px;
     }
 
-    .sai-inline-s {
+    .gemini-hero-title {
+        font-size: 2.6rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+        line-height: 1.2;
+    }
+
+    .gemini-hero-s {
         font-family: 'Great Vibes', 'Playfair Display', Georgia, serif;
-        font-size: 1.65em;
-        color: #e9d5ff;
-        padding: 0 4px 0 1px;
+        font-size: 4.1rem;
+        font-weight: 400;
+        background: linear-gradient(90deg, #4285F4 0%, #9B72CB 50%, #D96570 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        padding-right: 8px;
     }
 
-    /* চ্যাট মেসেজ বাবল — লিকুইড গ্লাস */
+    .gemini-hero-ai {
+        background: linear-gradient(90deg, #E3E3E3 0%, #BDC1C6 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .gemini-hero-sub {
+        font-size: 1.35rem;
+        color: #9AA0A6;
+        font-weight: 400;
+        margin-top: 4px;
+    }
+
+    .gemini-hero-credit {
+        font-size: 0.82rem;
+        color: #70757A;
+        margin-top: 10px;
+    }
+
+    /* চ্যাট মেসেজ — কোনো সাদা ব্যাকগ্রাউন্ড নেই, সবসময় স্পষ্ট টেক্সট */
     [data-testid="stChatMessage"] {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05)) !important;
-        backdrop-filter: blur(18px) saturate(160%) !important;
-        -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
-        border: 1px solid rgba(255, 255, 255, 0.32) !important;
-        border-radius: 26px !important;
+        background-color: rgba(30, 31, 32, 0.86) !important;
+        backdrop-filter: blur(16px) !important;
+        -webkit-backdrop-filter: blur(16px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 22px !important;
         padding: 14px 18px !important;
         margin-bottom: 12px !important;
-        box-shadow:
-            inset 0 1px 2px rgba(255, 255, 255, 0.45),
-            inset 0 -1px 4px rgba(196, 181, 253, 0.2),
-            0 8px 24px rgba(0, 0, 0, 0.22) !important;
-        color: #f8fafc !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22) !important;
     }
 
-    [data-testid="stChatMessage"] p,
-    [data-testid="stChatMessage"] li,
-    [data-testid="stChatMessage"] span {
-        color: #f8fafc !important;
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"],
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] * {
+        color: #E3E3E3 !important;
+        background-color: transparent !important;
     }
 
-    /* চ্যাট ইনপুট টেক্সট বক্স — পিল শেপ লিকুইড গ্লাস */
+    [data-testid="stChatMessage"] a {
+        color: #8AB4F8 !important;
+    }
+
+    [data-testid="stChatMessage"] pre,
+    [data-testid="stChatMessage"] code {
+        background-color: #131314 !important;
+        color: #A8C7FA !important;
+        border-radius: 8px !important;
+    }
+
+    /* Gemini-র মতো পিল শেপ ডার্ক লিকুইড গ্লাস চ্যাট ইনপুট বক্স */
+    [data-testid="stChatInput"],
+    [data-testid="stChatInput"] > div,
+    [data-testid="stChatInput"] [data-baseweb="textarea"],
+    [data-testid="stChatInput"] [data-baseweb="base-input"] {
+        background-color: #1E1F20 !important;
+        background: rgba(30, 31, 32, 0.92) !important;
+        border-color: transparent !important;
+    }
+
     [data-testid="stChatInput"] > div {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.07)) !important;
-        backdrop-filter: blur(22px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.48) !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
         border-radius: 999px !important;
         padding: 4px 10px 4px 18px !important;
+        backdrop-filter: blur(20px) !important;
         box-shadow:
-            inset 0 2px 4px rgba(255, 255, 255, 0.6),
-            inset 0 -2px 5px rgba(216, 180, 254, 0.35),
-            0 10px 30px rgba(0, 0, 0, 0.3) !important;
+            inset 0 1px 2px rgba(255, 255, 255, 0.14),
+            0 8px 28px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    [data-testid="stChatInput"] > div:focus-within {
+        border-color: rgba(138, 180, 248, 0.65) !important;
+        box-shadow:
+            inset 0 1px 2px rgba(255, 255, 255, 0.2),
+            0 0 0 1px rgba(138, 180, 248, 0.3),
+            0 8px 28px rgba(0, 0, 0, 0.5) !important;
     }
 
     [data-testid="stChatInput"] textarea {
-        color: #ffffff !important;
+        color: #E3E3E3 !important;
+        caret-color: #8AB4F8 !important;
         background: transparent !important;
     }
 
     [data-testid="stChatInput"] textarea::placeholder {
-        color: rgba(255, 255, 255, 0.78) !important;
+        color: #9AA0A6 !important;
     }
 
-    /* সেন্ড আইকন বাটন — গোল লিকুইড গ্লাস */
+    /* সেন্ড বাটন */
     [data-testid="stChatInputSubmitButton"] {
+        background-color: #282A2C !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
         border-radius: 50% !important;
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.08)) !important;
-        border: 1px solid rgba(255, 255, 255, 0.55) !important;
-        color: #ffffff !important;
-        box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.75), 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+        color: #E3E3E3 !important;
     }
 
-    /* ভয়েস রেকর্ডার বক্স — লিকুইড গ্লাস */
+    [data-testid="stChatInputSubmitButton"]:hover {
+        background-color: #3C4043 !important;
+        color: #FFFFFF !important;
+    }
+
+    /* ভয়েস রেকর্ডার বক্স — ক্লিন ডার্ক পিল */
     [data-testid="stAudioInput"] {
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06)) !important;
-        backdrop-filter: blur(18px) saturate(160%) !important;
-        -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.38) !important;
+        background-color: rgba(30, 31, 32, 0.88) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-radius: 999px !important;
-        padding: 10px 18px !important;
-        box-shadow:
-            inset 0 2px 3px rgba(255, 255, 255, 0.5),
-            inset 0 -2px 5px rgba(196, 181, 253, 0.25),
-            0 8px 24px rgba(0, 0, 0, 0.22) !important;
+        padding: 8px 18px !important;
+        margin-top: 8px !important;
     }
 
-    [data-testid="stAudioInput"] label {
-        color: #f8fafc !important;
-        font-weight: 600 !important;
+    [data-testid="stAudioInput"] label,
+    [data-testid="stAudioInput"] p {
+        color: #BDC1C6 !important;
+        font-size: 0.85rem !important;
     }
 
-    /* সব বাটন — লিকুইড গ্লাস পিল */
+    /* সব বাটন — Gemini স্লিক ডার্ক পিল */
     .stButton > button {
+        background-color: rgba(30, 31, 32, 0.9) !important;
+        color: #E3E3E3 !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-radius: 999px !important;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.08)) !important;
-        backdrop-filter: blur(16px) !important;
-        border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-        color: #ffffff !important;
-        font-weight: 600 !important;
-        box-shadow:
-            inset 0 1.5px 3px rgba(255, 255, 255, 0.6),
-            inset 0 -2px 4px rgba(196, 181, 253, 0.3),
-            0 6px 18px rgba(0, 0, 0, 0.22) !important;
-        transition: all 0.2s ease !important;
+        font-weight: 500 !important;
+        padding: 0.45rem 1rem !important;
+        transition: all 0.18s ease !important;
     }
 
     .stButton > button:hover {
-        transform: translateY(-1px);
-        border-color: rgba(255, 255, 255, 0.75) !important;
-        background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.14)) !important;
+        background-color: #282A2C !important;
+        border-color: rgba(138, 180, 248, 0.5) !important;
+        color: #FFFFFF !important;
     }
 
-    /* Expander (ওয়েব সোর্স) লিকুইড গ্লাস */
+    /* Expander — স্লিক ডার্ক */
     [data-testid="stExpander"] {
-        background: rgba(255, 255, 255, 0.08) !important;
-        border: 1px solid rgba(255, 255, 255, 0.24) !important;
-        border-radius: 18px !important;
+        background-color: rgba(30, 31, 32, 0.75) !important;
+        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border-radius: 16px !important;
+    }
+
+    [data-testid="stExpander"] summary,
+    [data-testid="stExpander"] * {
+        color: #E3E3E3 !important;
     }
     </style>
     """,
@@ -331,7 +360,7 @@ st.markdown(
 
 
 # ==========================================
-# AI ভয়েস জেনারেশন ফাংশন (English ও বাংলা)
+# AI ভয়েস জেনারেশন ফাংশন
 # ==========================================
 def clean_text_for_voice(text: str) -> str:
     text = re.sub(r"\[([^\]]+)\]\([^\)]+\)", r"\1", text)
@@ -349,7 +378,7 @@ async def _edge_tts_stream(text: str, voice_name: str) -> bytes:
     return bytes(audio_chunks)
 
 
-def generate_ai_voice(text: str, voice_gender: str = "male") -> bytes | None:
+def generate_ai_voice(text: str, voice_gender: str = "male") -> Optional[bytes]:
     clean_text = clean_text_for_voice(text)
     if not clean_text:
         return None
@@ -382,78 +411,94 @@ def generate_ai_voice(text: str, voice_gender: str = "male") -> bytes | None:
 
 
 # ==========================================
-# সাইডবার সেটিংস
+# Gemini-স্টাইল মিনিমাল সাইডবার
 # ==========================================
 with st.sidebar:
     st.markdown(
         """
-        <div style="display:flex;align-items:baseline;gap:4px;margin-bottom:6px;">
-            <span class="sai-stylish-s" style="font-size:2.6rem;">S</span>
-            <span class="sai-normal-ai" style="font-size:1.6rem;">AI</span>
+        <div class="sai-top-bar" style="margin-bottom: 12px;">
+            <div class="sai-orb">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#g1)"/>
+                    <defs>
+                        <linearGradient id="g1" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#4285F4"/>
+                            <stop offset="0.5" stop-color="#9B72CB"/>
+                            <stop offset="1" stop-color="#D96570"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+            </div>
+            <div>
+                <span class="sai-stylish-s" style="font-size:2.1rem;">S</span>
+                <span class="sai-normal-ai" style="font-size:1.3rem;">AI</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.markdown(T["creator_label"])
+
+    if st.button(T["new_chat"], use_container_width=True):
+        st.session_state.pop("messages", None)
+        st.session_state.pop("last_audio_hash", None)
+        st.rerun()
+
     st.button(
         T["sidebar_lang_btn"],
         key="sidebar_lang_toggle",
         on_click=toggle_language,
         use_container_width=True,
     )
-    st.divider()
 
-    st.subheader(T["voice_settings"])
-    voice_enabled = st.toggle(T["voice_toggle"], value=True)
-    voice_gender = st.radio(
-        T["voice_gender_label"],
-        options=["male", "female"],
-        format_func=lambda x: T["male"] if x == "male" else T["female"],
-        index=0,
-    )
-    auto_play = st.toggle(T["autoplay_toggle"], value=True)
+    st.markdown("---")
 
-    st.divider()
-    st.markdown(T["features_md"])
-    st.divider()
-    if st.button(T["new_chat"], use_container_width=True):
-        st.session_state.pop("messages", None)
-        st.session_state.pop("last_audio_hash", None)
-        st.rerun()
+    with st.expander(T["voice_expander"], expanded=True):
+        voice_enabled = st.toggle(T["voice_toggle"], value=True)
+        voice_gender = st.radio(
+            T["voice_gender_label"],
+            options=["male", "female"],
+            format_func=lambda x: T["male"] if x == "male" else T["female"],
+            horizontal=True,
+            index=0,
+        )
+        auto_play = st.toggle(T["autoplay_toggle"], value=True)
+
+    with st.expander(T["about_expander"], expanded=False):
+        st.markdown(T["creator_title"])
+        st.caption(T["about_text"])
 
 
 # ==========================================
-# লিকুইড গ্লাস মেইন হেডার + টপ ল্যাঙ্গুয়েজ সুইচ বাটন
+# টপ নেভিগেশন বার (বামে S AI লোগো, ডানে ল্যাঙ্গুয়েজ সুইচ)
 # ==========================================
-top_col1, top_col2 = st.columns([4.2, 1.3], vertical_alignment="center")
+nav_left, nav_right = st.columns([4.2, 1.3], vertical_alignment="center")
 
-with top_col1:
+with nav_left:
     st.markdown(
-        f"""
-        <div class="glass-header">
-            <div class="glass-logo-orb">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4" y="8" width="16" height="11" rx="4"/>
-                    <circle cx="9.5" cy="13.5" r="1.2" fill="white"/>
-                    <circle cx="14.5" cy="13.5" r="1.2" fill="white"/>
-                    <path d="M12 4v4"/>
-                    <circle cx="12" cy="3" r="1" fill="white"/>
-                    <path d="M2 13h2M20 13h2"/>
+        """
+        <div class="sai-top-bar">
+            <div class="sai-orb">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="url(#g2)"/>
+                    <defs>
+                        <linearGradient id="g2" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#4285F4"/>
+                            <stop offset="0.5" stop-color="#9B72CB"/>
+                            <stop offset="1" stop-color="#D96570"/>
+                        </linearGradient>
+                    </defs>
                 </svg>
             </div>
-            <div class="sai-title-wrap">
-                <div class="sai-brand">
-                    <span class="sai-stylish-s">S</span>
-                    <span class="sai-normal-ai">AI</span>
-                </div>
-                <div class="sai-sub">{T["header_sub"]}</div>
+            <div>
+                <span class="sai-stylish-s">S</span>
+                <span class="sai-normal-ai">AI</span>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-with top_col2:
+with nav_right:
     st.button(
         T["switch_btn"],
         key="top_lang_toggle",
@@ -482,9 +527,9 @@ def load_custom_knowledge() -> str:
 custom_knowledge = load_custom_knowledge()
 
 preferred_lang_rule = (
-    "The user's interface is currently set to English. Respond in clear, natural English by default—unless the user explicitly writes or speaks in Bangla (or asks for a Bangla response), in which case respond in natural Bangla."
+    "The user's interface is currently set to English. Respond in clear, natural English by default—unless the user writes or speaks in Bangla, in which case respond in natural Bangla."
     if lang == "en"
-    else "ইউজারের ইন্টারফেস এখন বাংলায় সেট করা আছে। ডিফল্টভাবে সুন্দর, সহজ ও প্রাঞ্জল বাংলায় উত্তর দাও—তবে ইউজার যদি ইংরেজিতে প্রশ্ন করে বা ইংরেজিতে উত্তর চায়, তবে ইংরেজিতে উত্তর দাও।"
+    else "ইউজারের ইন্টারফেস এখন বাংলায় সেট করা আছে। ডিফল্টভাবে সুন্দর, সহজ ও প্রাঞ্জল বাংলায় উত্তর দাও—তবে ইউজার ইংরেজিতে প্রশ্ন করলে ইংরেজিতে উত্তর দাও।"
 )
 
 SYSTEM_INSTRUCTION = f"""
@@ -496,7 +541,7 @@ Core Rules:
 2. Personal Knowledge Priority: If someone asks about any person or topic listed in the 'Personal Knowledge Base' below, answer directly and confidently from that information without searching the web.
 3. Live Web Search: For general knowledge, news, history, science, Wikipedia facts, or anything outside the Personal Knowledge Base, use Google Search to provide accurate, up-to-date answers.
 4. Language Rule: {preferred_lang_rule}
-5. Tone: Be friendly, smart, concise, and clear so your responses also sound great when spoken aloud.
+5. Tone: Friendly, smart, clear, and concise so replies also sound natural when spoken aloud.
 
 === Personal Knowledge Base (Trained by Creator) ===
 {custom_knowledge}
@@ -504,40 +549,58 @@ Core Rules:
 
 
 # ==========================================
-# চ্যাট হিস্ট্রি প্রদর্শন
+# চ্যাট হিস্ট্রি অথবা Gemini-স্টাইল ওয়েলকাম স্ক্রিন
 # ==========================================
 if "messages" not in st.session_state:
-    st.session_state.messages = [{"role": "assistant", "is_welcome": True}]
+    st.session_state.messages = []
 
-for msg in st.session_state.messages:
-    avatar = "✨" if msg["role"] == "assistant" else "👤"
-    with st.chat_message(msg["role"], avatar=avatar):
-        if msg.get("is_welcome"):
-            st.markdown(T["welcome_html"], unsafe_allow_html=True)
-        else:
+if not st.session_state.messages:
+    st.markdown(
+        f"""
+        <div class="gemini-hero">
+            <div class="gemini-hero-title">
+                <span class="gemini-hero-s">S</span><span class="gemini-hero-ai">AI</span>
+            </div>
+            <div class="gemini-hero-sub">{T["hero_sub"]}</div>
+            <div class="gemini-hero-credit">{T["hero_credit"]}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    chip_cols = st.columns(len(T["chips"]))
+    for idx, chip_text in enumerate(T["chips"]):
+        with chip_cols[idx]:
+            if st.button(chip_text, key=f"chip_{idx}", use_container_width=True):
+                st.session_state["pending_prompt"] = chip_text
+                st.rerun()
+else:
+    for msg in st.session_state.messages:
+        avatar = "✨" if msg["role"] == "assistant" else "👤"
+        with st.chat_message(msg["role"], avatar=avatar):
             st.markdown(msg["content"])
 
-        if msg.get("user_audio"):
-            st.audio(msg["user_audio"], format="audio/wav")
+            if msg.get("user_audio"):
+                st.audio(msg["user_audio"], format="audio/wav")
 
-        if msg.get("ai_audio"):
-            play_now = bool(msg.get("autoplay_once", False))
-            st.audio(msg["ai_audio"], format="audio/mp3", autoplay=play_now)
-            msg["autoplay_once"] = False
+            if msg.get("ai_audio"):
+                play_now = bool(msg.get("autoplay_once", False))
+                st.audio(msg["ai_audio"], format="audio/mp3", autoplay=play_now)
+                msg["autoplay_once"] = False
 
-        if msg.get("sources"):
-            with st.expander(T["sources_title"]):
-                for title, url in msg["sources"]:
-                    st.markdown(f"- [{title}]({url})")
+            if msg.get("sources"):
+                with st.expander(T["sources_title"]):
+                    for title, url in msg["sources"]:
+                        st.markdown(f"- [{title}]({url})")
 
 
 # ==========================================
-# ভয়েস ইনপুট (মাইক) এবং টেক্সট ইনপুট নেওয়া
+# ভয়েস ইনপুট এবং টেক্সট ইনপুট
 # ==========================================
 voice_recording = st.audio_input(T["mic_label"])
 text_prompt = st.chat_input(T["chat_placeholder"])
 
-incoming_text = None
+incoming_text = st.session_state.pop("pending_prompt", None) or text_prompt
 incoming_audio_bytes = None
 
 if voice_recording is not None:
@@ -547,12 +610,9 @@ if voice_recording is not None:
         st.session_state["last_audio_hash"] = audio_hash
         incoming_audio_bytes = audio_raw
 
-if text_prompt:
-    incoming_text = text_prompt
-
 
 # ==========================================
-# উত্তর তৈরি (Gemini + Google Search + AI Voice)
+# উত্তর তৈরি (Gemini + Live Search + AI Voice)
 # ==========================================
 if incoming_text or incoming_audio_bytes:
     if incoming_audio_bytes:
@@ -573,8 +633,6 @@ if incoming_text or incoming_audio_bytes:
 
     chat_contents = []
     for m in st.session_state.messages[:-1]:
-        if m.get("is_welcome"):
-            continue
         role = "user" if m["role"] == "user" else "model"
         chat_contents.append(
             types.Content(
@@ -584,7 +642,7 @@ if incoming_text or incoming_audio_bytes:
         )
 
     if incoming_audio_bytes:
-        voice_prompt_hint = (
+        voice_hint = (
             "Listen carefully to the user's voice message and respond directly in the same language they spoke."
             if lang == "en"
             else "ইউজারের ভয়েস মেসেজটি মনোযোগ দিয়ে শোনো এবং যে ভাষায় কথা বলেছে সেই ভাষায় সরাসরি উত্তর দাও।"
@@ -593,7 +651,7 @@ if incoming_text or incoming_audio_bytes:
             types.Content(
                 role="user",
                 parts=[
-                    types.Part.from_text(text=voice_prompt_hint),
+                    types.Part.from_text(text=voice_hint),
                     types.Part.from_bytes(
                         data=incoming_audio_bytes,
                         mime_type="audio/wav",
